@@ -3912,9 +3912,9 @@
   }
   function setGarr(b,o){ while(o.garr.children.length) o.garr.remove(o.garr.children[0]);
     const v=o.isHeli?makeHeli(b.owner):makeTank(b.owner);
-    v.scale.multiplyScalar(o.isHeli?1.05:1.2);                  // Garnison deutlich sichtbar (vorher 0.5/0.42)
-    v.position.set(0, o.isHeli?12:5, o.Rr*0.42);                // vorn an den unteren Basisrand, frei von der Zahl
-    v.rotation.y=o.isHeli?Math.PI:Math.PI*0.62;                 // Panzer leicht schräg ins Seitenprofil -> breitere, erkennbare Silhouette
+    v.scale.multiplyScalar(o.isHeli?0.6:0.62);                  // passt auf die Scheibe (vorher viel zu groß)
+    v.position.set(0, o.isHeli?11:4, o.Rr*0.12);                // zentriert auf der Basis, nicht überstehend
+    v.rotation.y=o.isHeli?Math.PI:Math.PI*0.72;                 // Panzer leicht schräg -> erkennbare Silhouette, bleibt auf der Scheibe
     o.garr.add(v); o.garr.visible=true; o.garrOwner=b.owner;
     o.garrBox=(!o.isHeli && !tankTemplate);                     // nur der grobe Fallback-Würfel verbaut?
   }
