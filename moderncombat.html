@@ -3815,7 +3815,7 @@
   document.getElementById("wrap").appendChild(renderer.domElement);
   const camera=new THREE.PerspectiveCamera(46,1,1,14000);
   scene.add(new THREE.HemisphereLight(0xffeccb, 0x7a6a48, 0.42));
-  scene.add(new THREE.AmbientLight(0xffffff,0.14));
+  scene.add(new THREE.AmbientLight(0xffffff,0.34));
   const sun=new THREE.DirectionalLight(0xffe7bd,0.9); sun.position.set(-350,760,260); sun.castShadow=true;
   sun.shadow.mapSize.set(2048,2048); const sc=sun.shadow.camera; sc.left=-620;sc.right=620;sc.top=520;sc.bottom=-520;sc.near=1;sc.far=2200; scene.add(sun);
   // durchgehender Wüstenboden (verhindert leere Ränder)
@@ -3849,12 +3849,13 @@
     if(!ground){ ground=new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W,WORLD_H), new THREE.MeshStandardMaterial({map:groundTex,roughness:1,color:0xb2b2b2})); ground.rotation.x=-Math.PI/2; ground.position.y=0.02; ground.receiveShadow=true; scene.add(ground); }
     else { ground.material.map=groundTex; ground.material.needsUpdate=true; } }
 
-  function colorOf(o){ return o==="player"?0x37a9ec:o==="enemy"?0xe8503a:0xa9ab9d; }
+  function colorOf(o){ return o==="player"?0x2ea8ef:o==="enemy"?0xe8503a:0x9a9a8c; }   // kräftige Parteifarbe (Rand)
   function shade(hex,f){ const r=Math.min(255,Math.round((hex>>16&255)*f)),g=Math.min(255,Math.round((hex>>8&255)*f)),b=Math.min(255,Math.round((hex&255)*f)); return (r<<16)|(g<<8)|b; }
-  function rimColorOf(o){ return shade(colorOf(o), o==="neutral"?0.82:0.72); }   // Rand = Parteifarbe (etwas dunkler, metallisch)
+  function rimColorOf(o){ return colorOf(o); }                                        // Rand = leuchtende Parteifarbe (wie Original)
+  function fillColorOf(o){ return o==="player"?0x66788e:o==="enemy"?0x5c3b26:0x807d70; }  // flache, matte Füllung
   // Hohler Hexagon-/Kreis-Ring (nur Rand/Mauer, innen offen → Boden sichtbar)
   function ringGeo(sides,outerR,innerR,height){
-    const shape=new THREE.Shape(), hole=new THREE.Path(), off=Math.PI/6;
+    const shape=new THREE.Shape(), hole=new THREE.Path(), off=0;   // off=0 -> flat-top Hexagon (wie Original)
     for(let i=0;i<=sides;i++){ const a=(Math.PI*2/sides)*i+off, x=outerR*Math.cos(a), y=outerR*Math.sin(a); i?shape.lineTo(x,y):shape.moveTo(x,y); }
     for(let i=0;i<=sides;i++){ const a=(Math.PI*2/sides)*i+off, x=innerR*Math.cos(a), y=innerR*Math.sin(a); i?hole.lineTo(x,y):hole.moveTo(x,y); }
     shape.holes.push(hole);
@@ -3870,13 +3871,14 @@
 
   // ---------- Basis-Objekte ----------
   let baseObjs=[];
-  function numColorOf(o){ return o==="player"?"#ffffff":o==="enemy"?"#ffe3f1":"#2e2512"; }
+  function numColorOf(o){ return o==="player"?"#0b2a6b":o==="enemy"?"#ff2ec4":"#ffffff"; }   // Spieler dunkelblau, Gegner magenta, neutral weiß
+  function numStroke(o){ return o==="player"?"rgba(255,255,255,.9)":o==="enemy"?"rgba(60,0,40,.8)":"rgba(0,0,0,.8)"; }
   // Zähler ohne Obergrenze; ab 1000 als "1k", "1.2k", "12k"
   function fmtCount(n){ n=Math.floor(n); if(n<1000) return String(n); const k=n/1000; return (k>=10?Math.round(k):(Math.round(k*10)/10))+"k"; }
   function drawNum(o,b){ const x=o.numC.getContext("2d"); x.clearRect(0,0,160,160);
     const label=fmtCount(b.count), fs=label.length<=2?120:label.length===3?94:76;   // größere Zahlen schrumpfen → immer lesbar
     x.font="bold "+fs+"px -apple-system,sans-serif"; x.textAlign="center"; x.textBaseline="middle";
-    x.lineWidth=Math.round(fs*0.12); x.strokeStyle="rgba(0,0,0,.65)"; x.strokeText(label,80,82); x.fillStyle=numColorOf(b.owner); x.fillText(label,80,82);
+    x.lineWidth=Math.round(fs*0.14); x.strokeStyle=numStroke(b.owner); x.strokeText(label,80,82); x.fillStyle=numColorOf(b.owner); x.fillText(label,80,82);
     if(b.type==="heliport"){ x.font="bold 40px sans-serif"; x.fillStyle="rgba(255,255,255,.92)"; x.fillText("H",80,150); }
     o.numTex.needsUpdate=true; }
   // Glanzlicht-Reflex (weicher weißer Fleck oben) → glänzende, getönte Fläche wie im Original
@@ -3889,53 +3891,53 @@
     bases.forEach(b=>{
       const group=new THREE.Group(); group.position.copy(to3(b.x,b.y));
       const Rr=34, sides=(b.type==="heliport")?40:6;   // Referenzradius; echte Größe über group.scale (= Mengenlimit)
-      const faceOp=o=>o==="enemy"?0.6:(o==="neutral"?0.9:0.9);   // leicht durchscheinend getönt (glasig)
-      // dünner Metallrand (Bevel) in Parteifarbe
-      const rimMat=new THREE.MeshStandardMaterial({color:rimColorOf(b.owner),metalness:0.55,roughness:0.34});
-      const rim=new THREE.Mesh(ringGeo(sides,Rr,Rr-5,6), rimMat); rim.castShadow=true; rim.receiveShadow=true; group.add(rim);
-      // glänzende, getönte Fläche: Tönung + Clearcoat + additiver Glanzlicht-Reflex
-      const faceMat=new THREE.MeshPhysicalMaterial({color:colorOf(b.owner),metalness:0,roughness:0.14,clearcoat:1,clearcoatRoughness:0.06,reflectivity:0.6,emissive:0x000000,transparent:true,opacity:faceOp(b.owner)});
-      const face=new THREE.Mesh(new THREE.CylinderGeometry(Rr-5,Rr-5,4,sides), faceMat); face.rotation.y=Math.PI/6; face.position.y=3; face.receiveShadow=true; group.add(face);
-      const gloss=new THREE.Sprite(new THREE.SpriteMaterial({map:glossTex(),transparent:true,depthTest:false,opacity:0.6,blending:THREE.AdditiveBlending}));
-      gloss.scale.set(Rr*1.15,Rr*0.7,1); gloss.position.set(0,6,-Rr*0.12); gloss.renderOrder=1; group.add(gloss);
+      const faceOp=o=>o==="neutral"?0.0:0.96;          // neutral: Boden sichtbar; sonst matt gefüllt
+      // flacher, leuchtender Parteifarben-Rand (Border) – wie das Original: dünnes Plättchen, kein Klotz
+      const rimMat=new THREE.MeshStandardMaterial({color:rimColorOf(b.owner),metalness:0.1,roughness:0.55,emissive:shade(rimColorOf(b.owner),0.5),emissiveIntensity:0.35});
+      const rim=new THREE.Mesh(ringGeo(sides,Rr,Rr-4,2), rimMat); rim.receiveShadow=true; group.add(rim);
+      // flache, matte Füllung (neutral unsichtbar -> nur der Rand, Boden scheint durch)
+      const faceMat=new THREE.MeshStandardMaterial({color:fillColorOf(b.owner),metalness:0,roughness:0.92,transparent:true,opacity:faceOp(b.owner)});
+      const face=new THREE.Mesh(new THREE.CylinderGeometry(Rr-4,Rr-4,1.2,sides), faceMat); face.position.y=0.7; face.receiveShadow=true; group.add(face);
       const pickDisc=new THREE.Mesh(new THREE.CircleGeometry(Rr+2,sides), new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
-      pickDisc.rotation.x=-Math.PI/2; pickDisc.position.y=1.5; pickDisc.userData.baseId=b.id; group.add(pickDisc);
+      pickDisc.rotation.x=-Math.PI/2; pickDisc.position.y=1.2; pickDisc.userData.baseId=b.id; group.add(pickDisc);
       const numC=document.createElement("canvas"); numC.width=numC.height=160; const numTex=new THREE.CanvasTexture(numC);
-      const numSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:numTex,depthTest:false})); numSpr.scale.set(50,50,1); numSpr.renderOrder=3; group.add(numSpr);
-      const flagSpr=new THREE.Sprite(flagMat("player")); flagSpr.visible=false; flagSpr.scale.set(22,14,1); flagSpr.renderOrder=2; group.add(flagSpr);
+      const numSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:numTex,depthTest:false})); numSpr.scale.set(44,44,1); numSpr.position.set(0,7,0); numSpr.renderOrder=3; group.add(numSpr);
+      // Flagge auf dünnem Mast an der oberen Ecke (nur bei besetzten Basen)
+      const flag=new THREE.Group(); flag.position.set(Rr*0.62,0,-Rr*0.5); flag.visible=false; group.add(flag);
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,30,6), new THREE.MeshStandardMaterial({color:0x707070,metalness:0.4,roughness:0.6})); pole.position.y=15; flag.add(pole);
+      const flagSpr=new THREE.Sprite(flagMat("player")); flagSpr.scale.set(18,12,1); flagSpr.position.set(8,26,0); flagSpr.renderOrder=2; flag.add(flagSpr);
       const garr=new THREE.Group(); garr.visible=false; group.add(garr);   // Garnison: Fahrzeug sitzt auf besetzter Basis
       group.scale.setScalar(sizeFactor(b));                                  // Darstellungsgröße folgt dem Mengenlimit
       scene.add(group);
-      const o={group,rim,rimMat,face,faceMat,gloss,garr,garrOwner:null,isHeli:(b.type==="heliport"),pickDisc,sides,Rr,numC,numTex,numSpr,flagSpr,lastOwner:null,lastWall:-1,lastCount:-1,lastNumOwner:null,lastLimit:b.limit};
+      const o={group,rim,rimMat,face,faceMat,garr,garrOwner:null,isHeli:(b.type==="heliport"),pickDisc,sides,Rr,numC,numTex,numSpr,flag,flagSpr,lastOwner:null,lastWall:-1,lastCount:-1,lastNumOwner:null,lastLimit:b.limit};
       baseObjs.push(o); syncBase(b,o);
     });
   }
   function setGarr(b,o){ while(o.garr.children.length) o.garr.remove(o.garr.children[0]);
     const v=o.isHeli?makeHeli(b.owner):makeTank(b.owner);
-    v.scale.multiplyScalar(o.isHeli?0.6:0.62);                  // passt auf die Scheibe (vorher viel zu groß)
-    v.position.set(0, o.isHeli?11:4, o.Rr*0.12);                // zentriert auf der Basis, nicht überstehend
-    v.rotation.y=o.isHeli?Math.PI:Math.PI*0.72;                 // Panzer leicht schräg -> erkennbare Silhouette, bleibt auf der Scheibe
+    v.scale.multiplyScalar(0.5);                                // klein wie im Original, sitzt flach in der Basis
+    v.position.set(0, o.isHeli?9:2, o.isHeli?0:o.Rr*0.34);      // Heli zentriert auf dem Pad, Panzer an den unteren Rand (frei von der Zahl)
+    v.rotation.y=o.isHeli?Math.PI:Math.PI*0.72;                 // Panzer leicht schräg -> erkennbare Silhouette
     o.garr.add(v); o.garr.visible=true; o.garrOwner=b.owner;
     o.garrBox=(!o.isHeli && !tankTemplate);                     // nur der grobe Fallback-Würfel verbaut?
   }
   function syncBase(b,o){
     const Rr=o.Rr;
     if(b.limit!==o.lastLimit){ o.group.scale.setScalar(sizeFactor(b)); o.lastLimit=b.limit; }   // Ausbau → Basis wächst sichtbar
-    if(b.owner!==o.lastOwner){ o.faceMat.color.setHex(colorOf(b.owner)); o.faceMat.opacity=(b.owner==="enemy"?0.6:0.9); o.rimMat.color.setHex(rimColorOf(b.owner)); o.lastOwner=b.owner;
-      o.flagSpr.visible=b.owner!=="neutral"; if(b.owner!=="neutral") o.flagSpr.material=flagMat(b.owner);
+    if(b.owner!==o.lastOwner){ o.faceMat.color.setHex(fillColorOf(b.owner)); o.faceMat.opacity=(b.owner==="neutral"?0.0:0.96);
+      o.rimMat.color.setHex(rimColorOf(b.owner)); o.rimMat.emissive.setHex(shade(rimColorOf(b.owner),0.5)); o.lastOwner=b.owner;
+      o.flag.visible=b.owner!=="neutral"; if(b.owner!=="neutral") o.flagSpr.material=flagMat(b.owner);
       // Garnison: eigenes/feindliches Fahrzeug auf der Basis, neutrale bleiben leer
       if(b.owner==="neutral"){ o.garr.visible=false; o.garrOwner=null; }
       else if(o.garrOwner!==b.owner){ setGarr(b,o); } }
     // Garnison nachbessern, sobald das echte GLB-Panzermodell asynchron geladen ist (sonst bleibt der Fallback-Würfel stehen)
     if(o.garr.visible && o.garrBox && tankTemplate && !o.isHeli){ setGarr(b,o); }
     if(b.wall!==o.lastWall){ o.rim.geometry.dispose();
-      const outer=Rr+b.wall*7, h=6+b.wall*5;              // Mauer = dickerer/höherer Rand
-      o.rim.geometry=ringGeo(o.sides,outer,Rr-5,h);
-      o.numSpr.position.set(0, 20+b.wall*3, -o.Rr*0.10);              // Zahl angehoben, Garnison steht frei davor
-      o.flagSpr.position.set(outer*0.5, 13+b.wall*5, -outer*0.52);    // Flagge an die hintere Kante
+      const outer=Rr+b.wall*5, h=2+b.wall*1.5;           // Mauer = dickerer, aber flacher Rand
+      o.rim.geometry=ringGeo(o.sides,outer,Rr-4,h);
       o.lastWall=b.wall; }
     if(Math.floor(b.count)!==o.lastCount || b.owner!==o.lastNumOwner){ o.lastCount=Math.floor(b.count); o.lastNumOwner=b.owner; drawNum(o,b); }
-    o.faceMat.emissive.setHex(selected===b.id?0x443300:0x000000);
+    o.faceMat.emissive.setHex(selected===b.id?0x332200:0x000000);
   }
 
   // ---------- Einheiten-Objekte ----------
@@ -3975,13 +3977,13 @@
   function syncMoves(){
     const live=new Set(moves);
     for(const m of moves){ let obj=moveObjs.get(m);
-      if(!obj){ const g=new THREE.Group(); const mesh=(m.unit==="heli")?makeHeli(m.owner):makeTank(m.owner); g.add(mesh);
+      if(!obj){ const g=new THREE.Group(); const mesh=(m.unit==="heli")?makeHeli(m.owner):makeTank(m.owner); mesh.scale.setScalar(0.5); g.add(mesh);
         const un=makeUnitNum(); g.add(un.spr); scene.add(g); obj={g,mesh,un,lastN:-1}; moveObjs.set(m,obj); }
-      const p=to3(m.x,m.y); obj.g.position.set(p.x, m.unit==="heli"?24:0, p.z);
+      const p=to3(m.x,m.y); obj.g.position.set(p.x, m.unit==="heli"?16:0, p.z);
       obj.g.rotation.y=Math.atan2(m.tx-m.x, m.ty-m.y);
       if(obj.mesh.userData.rotor) obj.mesh.userData.rotor.rotation.y+=0.9;
       if(m.count!==obj.lastN){ obj.lastN=m.count; const x=obj.un.c.getContext("2d"); x.clearRect(0,0,96,96);
-        x.font="bold 54px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineWidth=7; x.strokeStyle="rgba(0,0,0,.6)"; x.strokeText(String(m.count),48,48); x.fillStyle="#fff"; x.fillText(String(m.count),48,48); obj.un.tex.needsUpdate=true; }
+        x.font="bold 54px sans-serif"; x.textAlign="center"; x.textBaseline="middle"; x.lineWidth=7; x.strokeStyle="rgba(40,0,25,.75)"; x.strokeText(String(m.count),48,48); x.fillStyle="#ff2ec4"; x.fillText(String(m.count),48,48); obj.un.tex.needsUpdate=true; }
     }
     for(const [m,obj] of moveObjs){ if(!live.has(m)){ scene.remove(obj.g); moveObjs.delete(m); } }
   }
@@ -4109,7 +4111,7 @@
   // ========================= KAMERA / RESIZE =========================
   // Immer QUER: im Hochformat wird die Stage (inkl. HUD) per CSS um 90° gedreht; Touch wird zurückgerechnet.
   let ROT=false, SW=0, SH=0, RWg=0, RHg=0;
-  let baseR=1500, zoom=1, panX=0, panZ=0; const TILTC=0.26;
+  let baseR=1500, zoom=1, panX=0, panZ=0; const TILTC=0.16;
   const stageEl=document.getElementById("stage");
   const fxCv=document.getElementById("fx"), fxX=fxCv.getContext("2d");
   function toLocal(sx,sy){ return ROT ? {x:sy, y:SW-sx} : {x:sx, y:sy}; }
@@ -4207,7 +4209,7 @@
     for(let i=0;i<bases.length;i++) syncBase(bases[i],baseObjs[i]);
     syncMoves();
     if(selected!=null && bases[selected]){ const b=bases[selected], p=to3(b.x,b.y); selRing.position.set(p.x,2.5,p.z);
-      const s=(1+0.14*Math.sin(performance.now()*0.009))*(((34+b.wall*7)*sizeFactor(b))/36); selRing.scale.set(s,s,s); selRing.visible=true; }
+      const s=(1+0.14*Math.sin(performance.now()*0.009))*(((34+b.wall*5)*sizeFactor(b))/36); selRing.scale.set(s,s,s); selRing.visible=true; }
     else selRing.visible=false;
     updateHud(); renderer.render(scene,camera); drawFx(); }
 
