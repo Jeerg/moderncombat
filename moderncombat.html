@@ -3852,7 +3852,7 @@
     }
     else { groundOverlay.material.map=groundTex; groundOverlay.material.needsUpdate=true; } }
 
-  function colorOf(o){ return o==="player"?0x2ea8ef:o==="enemy"?0xe8503a:0x9a9a8c; }   // kräftige Parteifarbe (Rand)
+  function colorOf(o){ return o==="player"?0x2ea8ef:o==="enemy"?0xe8503a:0x5f5f56; }   // Spieler blau, Gegner rot, Neutral DUNKELGRAU (Rand)
   function shade(hex,f){ const r=Math.min(255,Math.round((hex>>16&255)*f)),g=Math.min(255,Math.round((hex>>8&255)*f)),b=Math.min(255,Math.round((hex&255)*f)); return (r<<16)|(g<<8)|b; }
   function rimColorOf(o){ return colorOf(o); }                                        // Rand = leuchtende Parteifarbe (wie Original)
   function fillColorOf(o){ return o==="player"?0x66788e:o==="enemy"?0x5c3b26:0x807d70; }  // flache, matte Füllung
@@ -3898,7 +3898,7 @@
       const Rr=34, sides=(b.type==="heliport")?40:6;   // Referenzradius; echte Größe über group.scale (= Mengenlimit)
       const faceOp=o=>o==="neutral"?0.0:0.96;          // neutral: Boden sichtbar; sonst matt gefüllt
       // flacher, leuchtender Parteifarben-Rand (Border) – wie das Original: dünnes Plättchen, kein Klotz
-      const rimMat=new THREE.MeshStandardMaterial({color:rimColorOf(b.owner),metalness:0.1,roughness:0.5,emissive:shade(rimColorOf(b.owner),0.55),emissiveIntensity:0.4});
+      const rimMat=new THREE.MeshStandardMaterial({color:rimColorOf(b.owner),metalness:0.1,roughness:0.5,emissive:shade(rimColorOf(b.owner),0.55),emissiveIntensity:(b.owner==="neutral"?0.05:0.4)});
       const rim=new THREE.Mesh(ringGeo(sides,Rr,Rr-6,4,BASE_STRETCH), rimMat); rim.receiveShadow=true; rim.castShadow=true; group.add(rim);
       // matte Füllung als gestrecktes Hex-Prisma (neutral unsichtbar -> Boden scheint durch)
       const faceMat=new THREE.MeshStandardMaterial({color:fillColorOf(b.owner),metalness:0,roughness:0.92,transparent:true,opacity:faceOp(b.owner)});
@@ -3931,7 +3931,7 @@
     const Rr=o.Rr;
     if(b.limit!==o.lastLimit){ o.group.scale.setScalar(sizeFactor(b)); o.lastLimit=b.limit; }   // Ausbau → Basis wächst sichtbar
     if(b.owner!==o.lastOwner){ o.faceMat.color.setHex(fillColorOf(b.owner)); o.faceMat.opacity=(b.owner==="neutral"?0.0:0.96);
-      o.rimMat.color.setHex(rimColorOf(b.owner)); o.rimMat.emissive.setHex(shade(rimColorOf(b.owner),0.5)); o.lastOwner=b.owner;
+      o.rimMat.color.setHex(rimColorOf(b.owner)); o.rimMat.emissive.setHex(shade(rimColorOf(b.owner),0.5)); o.rimMat.emissiveIntensity=(b.owner==="neutral"?0.05:0.4); o.lastOwner=b.owner;
       o.flag.visible=b.owner!=="neutral"; if(b.owner!=="neutral") o.flagSpr.material=flagMat(b.owner);
       // Garnison: eigenes/feindliches Fahrzeug auf der Basis, neutrale bleiben leer
       if(b.owner==="neutral"){ o.garr.visible=false; o.garrOwner=null; }
@@ -3957,7 +3957,8 @@
     const scale=36/Math.max(sz.x,sz.z);
     m.position.set(-ctr.x, -box.min.y, -ctr.z);
     const wrap=new THREE.Group(); wrap.add(m); wrap.scale.setScalar(scale); wrap.rotation.y=TANK_YAW;
-    wrap.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+    const oliveMat=new THREE.MeshStandardMaterial({color:0x717a3a,metalness:0.1,roughness:0.82,emissive:0x20240f,emissiveIntensity:0.3});   // olivgrün statt dunkel (wie Original)
+    wrap.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.material=oliveMat; } });
     tankTemplate=wrap;
   }, undefined, ()=>{}); })();
   function makeTankBox(owner){ const g=new THREE.Group();
@@ -3972,7 +3973,7 @@
     if(tankTemplate) g.add(tankTemplate.clone(true)); else g.add(makeTankBox(owner));
     const pen=new THREE.Mesh(new THREE.BoxGeometry(1.4,8,8), new THREE.MeshStandardMaterial({color:owner==="enemy"?0xe8503a:0x37a9ec, emissive:owner==="enemy"?0x5a1208:0x0a2c45}));
     pen.position.set(7,18,-7); pen.castShadow=true; g.add(pen); return g; }
-  function makeHeli(owner){ const g=new THREE.Group(); const m=new THREE.MeshStandardMaterial({color:0x4b4f44,metalness:0.3,roughness:0.6});
+  function makeHeli(owner){ const g=new THREE.Group(); const m=new THREE.MeshStandardMaterial({color:0x717a3a,metalness:0.2,roughness:0.65,emissive:0x20240f,emissiveIntensity:0.25});
     const body=new THREE.Mesh(new THREE.SphereGeometry(7,12,10),m); body.scale.set(1,0.8,1.7); body.position.y=14; body.castShadow=true; g.add(body);
     const tail=new THREE.Mesh(new THREE.BoxGeometry(2.5,2.5,20),m); tail.position.set(0,15,-14); g.add(tail);
     const rotor=new THREE.Mesh(new THREE.BoxGeometry(38,0.6,3), new THREE.MeshStandardMaterial({color:0x222222})); rotor.position.y=21; g.add(rotor); g.userData.rotor=rotor;
