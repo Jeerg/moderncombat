@@ -3920,6 +3920,7 @@
     });
   }
   function setGarr(b,o){ while(o.garr.children.length) o.garr.remove(o.garr.children[0]);
+    if(!o.isHeli){ o.garr.visible=false; o.garrOwner=b.owner; o.garrBox=false; return; }   // Land-Basen zeigen KEIN geparktes Fahrzeug (nur die Zahl, wie im Original)
     const v=o.isHeli?makeHeli(b.owner):makeTank(b.owner);
     v.scale.multiplyScalar(o.isHeli?0.85:1.0);                  // deutlich sichtbar, passt in das breite Hex
     v.position.set(0, o.isHeli?9:3, o.isHeli?0:o.Rr*0.26);      // Heli zentriert auf dem Pad, Panzer in die untere Hälfte (frei von der Zahl)
